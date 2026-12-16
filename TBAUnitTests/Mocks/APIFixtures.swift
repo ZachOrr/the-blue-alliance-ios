@@ -13,7 +13,8 @@ enum APIFixtures {
         endDate: String,
         week: Int? = nil,
         name: String = "",
-        parentEventKey: String? = nil
+        parentEventKey: String? = nil,
+        divisionKeys: [String] = []
     ) -> Event {
         let year = Int(key.prefix(4)) ?? 0
         return Event(
@@ -27,7 +28,7 @@ enum APIFixtures {
             eventTypeString: "",
             week: week,
             webcasts: [],
-            divisionKeys: [],
+            divisionKeys: divisionKeys,
             parentEventKey: parentEventKey
         )
     }
@@ -73,8 +74,18 @@ enum APIFixtures {
         )
     }
 
-    static func status(nextMatchKey: String? = nil, lastMatchKey: String? = nil) -> TeamEventStatus {
-        TeamEventStatus(nextMatchKey: nextMatchKey, lastMatchKey: lastMatchKey)
+    static func status(
+        nextMatchKey: String? = nil,
+        lastMatchKey: String? = nil,
+        qualStatus: String? = nil,
+        playoffStatus: Components.Schemas.TeamEventStatusPlayoff.StatusPayload? = nil
+    ) -> TeamEventStatus {
+        TeamEventStatus(
+            qual: qualStatus.map { Components.Schemas.TeamEventStatusRank(status: $0) },
+            playoff: playoffStatus.map { Components.Schemas.TeamEventStatusPlayoff(status: $0) },
+            nextMatchKey: nextMatchKey,
+            lastMatchKey: lastMatchKey
+        )
     }
 
     static func ranking(rank: Int, teamKey: String) -> EventRanking.RankingsPayloadPayload {

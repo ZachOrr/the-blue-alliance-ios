@@ -104,6 +104,7 @@ class EventViewController: MyTBAContainerViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        dependencies.recentlyViewed.record(.event, key: state.key)
         Task {
             if let fetched = try? await api.event(key: state.key) {
                 state = .event(fetched)

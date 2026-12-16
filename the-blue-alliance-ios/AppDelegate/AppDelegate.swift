@@ -64,6 +64,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         myTBA: myTBA,
         myTBAStores: myTBAStores,
         myTBASession: myTBASession,
+        recentlyViewed: RecentlyViewedStore(),
         reporter: reporter,
         statusService: statusService,
         urlOpener: urlOpener

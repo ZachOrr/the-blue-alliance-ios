@@ -42,6 +42,7 @@
 		5EC0D41A2C26041B00000004 /* PushNotificationRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C26041B00000003 /* PushNotificationRouter.swift */; };
 		5EC0D41A2C26041F00000002 /* AppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C26041F00000001 /* AppGroup.swift */; };
 		5EC0D41A2C26042100000002 /* NotificationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C26042100000001 /* NotificationStore.swift */; };
+		5EC0D41A2C27130100000002 /* RecentlyViewedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27130100000001 /* RecentlyViewedStore.swift */; };
 		5EC0D41A2C26042100000004 /* JSONFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C26042100000003 /* JSONFileStore.swift */; };
 		5EC0D41A2C26042200000002 /* NotificationStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C26042200000001 /* NotificationStoreTests.swift */; };
 		5EC0D41A2C26060100000002 /* ViewModels/Event/EventSectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C26060100000001 /* ViewModels/Event/EventSectionTests.swift */; };
@@ -223,6 +224,8 @@
 		5EC0D41A2C27100200000002 /* DashboardPhase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27100200000001 /* DashboardPhase.swift */; };
 		5EC0D41A2C27100300000002 /* DashboardCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27100300000001 /* DashboardCard.swift */; };
 		5EC0D41A2C27100400000002 /* DashboardFeedBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27100400000001 /* DashboardFeedBuilder.swift */; };
+		5EC0D41A2C27130200000002 /* DashboardInterests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27130200000001 /* DashboardInterests.swift */; };
+		5EC0D41A2C27130300000002 /* DashboardFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27130300000001 /* DashboardFeed.swift */; };
 		5EC0D41A2C27110100000002 /* DashboardDebugOverrides.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27110100000001 /* DashboardDebugOverrides.swift */; };
 		5EC0D41A2C27120100000002 /* DashboardRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27120100000001 /* DashboardRows.swift */; };
 		5EC0D41A2C27120200000002 /* DashboardTeamHeaderTableViewCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27120200000001 /* DashboardTeamHeaderTableViewCell.swift */; };
@@ -236,6 +239,9 @@
 		5EC0D41A2C27100600000002 /* ViewModels/Dashboard/KickoffTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27100600000001 /* ViewModels/Dashboard/KickoffTests.swift */; };
 		5EC0D41A2C27100700000002 /* ViewModels/Dashboard/DashboardPhaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27100700000001 /* ViewModels/Dashboard/DashboardPhaseTests.swift */; };
 		5EC0D41A2C27100800000002 /* ViewModels/Dashboard/DashboardFeedBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27100800000001 /* ViewModels/Dashboard/DashboardFeedBuilderTests.swift */; };
+		5EC0D41A2C27130400000002 /* LocalStore/RecentlyViewedStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27130400000001 /* LocalStore/RecentlyViewedStoreTests.swift */; };
+		5EC0D41A2C27130500000002 /* ViewModels/Dashboard/DashboardInterestsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27130500000001 /* ViewModels/Dashboard/DashboardInterestsTests.swift */; };
+		5EC0D41A2C27130600000002 /* ViewModels/Dashboard/DashboardFeedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27130600000001 /* ViewModels/Dashboard/DashboardFeedTests.swift */; };
 		5EC0D41A2C27110300000002 /* ViewModels/Dashboard/DashboardDebugOverridesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27110300000001 /* ViewModels/Dashboard/DashboardDebugOverridesTests.swift */; };
 		5EC0D41A2C27120800000002 /* ViewModels/Dashboard/DashboardRowsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27120800000001 /* ViewModels/Dashboard/DashboardRowsTests.swift */; };
 		5EC0D41A2C27110400000002 /* ViewControllers/Dashboard/DashboardDebugViewControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0D41A2C27110400000001 /* ViewControllers/Dashboard/DashboardDebugViewControllerTests.swift */; };
@@ -288,6 +294,7 @@
 		5EC0D41A2C26041B00000003 /* PushNotificationRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationRouter.swift; sourceTree = "<group>"; };
 		5EC0D41A2C26041F00000001 /* AppGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppGroup.swift; sourceTree = "<group>"; };
 		5EC0D41A2C26042100000001 /* NotificationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationStore.swift; sourceTree = "<group>"; };
+		5EC0D41A2C27130100000001 /* RecentlyViewedStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentlyViewedStore.swift; sourceTree = "<group>"; };
 		5EC0D41A2C26042100000003 /* JSONFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONFileStore.swift; sourceTree = "<group>"; };
 		5EC0D41A2C26042200000001 /* NotificationStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationStoreTests.swift; sourceTree = "<group>"; };
 		5EC0D41A2C26060100000001 /* ViewModels/Event/EventSectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/Event/EventSectionTests.swift; sourceTree = "<group>"; };
@@ -463,6 +470,8 @@
 		5EC0D41A2C27100200000001 /* DashboardPhase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardPhase.swift; sourceTree = "<group>"; };
 		5EC0D41A2C27100300000001 /* DashboardCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardCard.swift; sourceTree = "<group>"; };
 		5EC0D41A2C27100400000001 /* DashboardFeedBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardFeedBuilder.swift; sourceTree = "<group>"; };
+		5EC0D41A2C27130200000001 /* DashboardInterests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardInterests.swift; sourceTree = "<group>"; };
+		5EC0D41A2C27130300000001 /* DashboardFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardFeed.swift; sourceTree = "<group>"; };
 		5EC0D41A2C27110100000001 /* DashboardDebugOverrides.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardDebugOverrides.swift; sourceTree = "<group>"; };
 		5EC0D41A2C27120100000001 /* DashboardRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardRows.swift; sourceTree = "<group>"; };
 		5EC0D41A2C27120200000001 /* DashboardTeamHeaderTableViewCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardTeamHeaderTableViewCell.swift; sourceTree = "<group>"; };
@@ -476,6 +485,9 @@
 		5EC0D41A2C27100600000001 /* ViewModels/Dashboard/KickoffTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/Dashboard/KickoffTests.swift; sourceTree = "<group>"; };
 		5EC0D41A2C27100700000001 /* ViewModels/Dashboard/DashboardPhaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/Dashboard/DashboardPhaseTests.swift; sourceTree = "<group>"; };
 		5EC0D41A2C27100800000001 /* ViewModels/Dashboard/DashboardFeedBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/Dashboard/DashboardFeedBuilderTests.swift; sourceTree = "<group>"; };
+		5EC0D41A2C27130400000001 /* LocalStore/RecentlyViewedStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalStore/RecentlyViewedStoreTests.swift; sourceTree = "<group>"; };
+		5EC0D41A2C27130500000001 /* ViewModels/Dashboard/DashboardInterestsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/Dashboard/DashboardInterestsTests.swift; sourceTree = "<group>"; };
+		5EC0D41A2C27130600000001 /* ViewModels/Dashboard/DashboardFeedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/Dashboard/DashboardFeedTests.swift; sourceTree = "<group>"; };
 		5EC0D41A2C27110300000001 /* ViewModels/Dashboard/DashboardDebugOverridesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/Dashboard/DashboardDebugOverridesTests.swift; sourceTree = "<group>"; };
 		5EC0D41A2C27120800000001 /* ViewModels/Dashboard/DashboardRowsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels/Dashboard/DashboardRowsTests.swift; sourceTree = "<group>"; };
 		5EC0D41A2C27110400000001 /* ViewControllers/Dashboard/DashboardDebugViewControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewControllers/Dashboard/DashboardDebugViewControllerTests.swift; sourceTree = "<group>"; };
@@ -879,6 +891,7 @@
 				92AABBCC000000000000DD22 /* FirebaseCollectionStore.swift */,
 				5EC0D41A2C26041600000003 /* MyTBALocalStore.swift */,
 				5EC0D41A2C26042100000001 /* NotificationStore.swift */,
+				5EC0D41A2C27130100000001 /* RecentlyViewedStore.swift */,
 				5EC0D41A2C26042100000003 /* JSONFileStore.swift */,
 				5EC0D41A2C26090100000001 /* FeatureFlagsStore.swift */,
 			);
@@ -1122,6 +1135,9 @@
 				5EC0D41A2C27100600000001 /* ViewModels/Dashboard/KickoffTests.swift */,
 				5EC0D41A2C27100700000001 /* ViewModels/Dashboard/DashboardPhaseTests.swift */,
 				5EC0D41A2C27100800000001 /* ViewModels/Dashboard/DashboardFeedBuilderTests.swift */,
+				5EC0D41A2C27130400000001 /* LocalStore/RecentlyViewedStoreTests.swift */,
+				5EC0D41A2C27130500000001 /* ViewModels/Dashboard/DashboardInterestsTests.swift */,
+				5EC0D41A2C27130600000001 /* ViewModels/Dashboard/DashboardFeedTests.swift */,
 				5EC0D41A2C27110300000001 /* ViewModels/Dashboard/DashboardDebugOverridesTests.swift */,
 				5EC0D41A2C27120800000001 /* ViewModels/Dashboard/DashboardRowsTests.swift */,
 				5EC0D41A2C27110400000001 /* ViewControllers/Dashboard/DashboardDebugViewControllerTests.swift */,
@@ -1148,6 +1164,8 @@
 				5EC0D41A2C27100200000001 /* DashboardPhase.swift */,
 				5EC0D41A2C27100300000001 /* DashboardCard.swift */,
 				5EC0D41A2C27100400000001 /* DashboardFeedBuilder.swift */,
+				5EC0D41A2C27130200000001 /* DashboardInterests.swift */,
+				5EC0D41A2C27130300000001 /* DashboardFeed.swift */,
 				5EC0D41A2C27110100000001 /* DashboardDebugOverrides.swift */,
 				5EC0D41A2C27120100000001 /* DashboardRows.swift */,
 			);
@@ -1397,6 +1415,9 @@
 				5EC0D41A2C27100600000002 /* ViewModels/Dashboard/KickoffTests.swift in Sources */,
 				5EC0D41A2C27100700000002 /* ViewModels/Dashboard/DashboardPhaseTests.swift in Sources */,
 				5EC0D41A2C27100800000002 /* ViewModels/Dashboard/DashboardFeedBuilderTests.swift in Sources */,
+				5EC0D41A2C27130400000002 /* LocalStore/RecentlyViewedStoreTests.swift in Sources */,
+				5EC0D41A2C27130500000002 /* ViewModels/Dashboard/DashboardInterestsTests.swift in Sources */,
+				5EC0D41A2C27130600000002 /* ViewModels/Dashboard/DashboardFeedTests.swift in Sources */,
 				5EC0D41A2C27110300000002 /* ViewModels/Dashboard/DashboardDebugOverridesTests.swift in Sources */,
 				5EC0D41A2C27120800000002 /* ViewModels/Dashboard/DashboardRowsTests.swift in Sources */,
 				5EC0D41A2C27110400000002 /* ViewControllers/Dashboard/DashboardDebugViewControllerTests.swift in Sources */,
@@ -1422,6 +1443,7 @@
 				5EC0D41A2C26041600000002 /* LegacyCoreDataCleanup.swift in Sources */,
 				5EC0D41A2C26041600000004 /* MyTBALocalStore.swift in Sources */,
 				5EC0D41A2C26042100000002 /* NotificationStore.swift in Sources */,
+				5EC0D41A2C27130100000002 /* RecentlyViewedStore.swift in Sources */,
 				5EC0D41A2C26090100000002 /* FeatureFlagsStore.swift in Sources */,
 				5EC0D41A2C26090200000002 /* DashboardContainerViewController.swift in Sources */,
 				5EC0D41A2C26090300000002 /* DashboardViewController.swift in Sources */,
@@ -1429,6 +1451,8 @@
 				5EC0D41A2C27100200000002 /* DashboardPhase.swift in Sources */,
 				5EC0D41A2C27100300000002 /* DashboardCard.swift in Sources */,
 				5EC0D41A2C27100400000002 /* DashboardFeedBuilder.swift in Sources */,
+				5EC0D41A2C27130200000002 /* DashboardInterests.swift in Sources */,
+				5EC0D41A2C27130300000002 /* DashboardFeed.swift in Sources */,
 				5EC0D41A2C27110100000002 /* DashboardDebugOverrides.swift in Sources */,
 				5EC0D41A2C27120100000002 /* DashboardRows.swift in Sources */,
 				5EC0D41A2C27120200000002 /* DashboardTeamHeaderTableViewCell.swift in Sources */,

@@ -81,6 +81,8 @@ class TeamAtEventViewController: ContainerViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        dependencies.recentlyViewed.record(.event, key: eventKey)
+        dependencies.recentlyViewed.record(.team, key: teamKey)
         Task {
             // Task handles instead of async let, see #996.
             let eventHandle = Task { try? await self.dependencies.api.event(key: self.eventKey) }

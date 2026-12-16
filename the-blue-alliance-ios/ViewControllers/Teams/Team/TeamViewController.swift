@@ -190,6 +190,7 @@ class TeamViewController: HeaderContainerViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        dependencies.recentlyViewed.record(.team, key: state.key)
         teamHeaderView.showLoadingSkeleton()
         loadTeamData()
     }

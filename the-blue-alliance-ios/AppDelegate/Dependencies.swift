@@ -12,6 +12,7 @@ class Dependencies {
     let myTBA: any MyTBAProtocol
     let myTBAStores: MyTBAStores
     let myTBASession: MyTBASessionService
+    let recentlyViewed: RecentlyViewedStore
     let reporter: any Reporter
     let statusService: any StatusServiceProtocol
     let urlOpener: any URLOpener
@@ -23,6 +24,7 @@ class Dependencies {
         myTBA: any MyTBAProtocol,
         myTBAStores: MyTBAStores,
         myTBASession: MyTBASessionService,
+        recentlyViewed: RecentlyViewedStore,
         reporter: any Reporter,
         statusService: any StatusServiceProtocol,
         urlOpener: any URLOpener = UIApplication.shared
@@ -33,6 +35,7 @@ class Dependencies {
         self.myTBA = myTBA
         self.myTBAStores = myTBAStores
         self.myTBASession = myTBASession
+        self.recentlyViewed = recentlyViewed
         self.reporter = reporter
         self.statusService = statusService
         self.urlOpener = urlOpener

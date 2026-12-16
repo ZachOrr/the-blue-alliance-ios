@@ -51,3 +51,75 @@ nonisolated struct RecentResultsCard: Hashable {
 nonisolated struct ThisWeekEventsCard: Hashable {
     let events: [Event]
 }
+
+nonisolated extension DashboardCard {
+
+    /// The card layout predates the feed; it shows followed teams and events only.
+    static func cards(for feed: DashboardFeed) -> [DashboardCard] {
+        var heroes: [TeamAtEventCard] = []
+        var upNext: [UpNextCard.Entry] = []
+        var recent: [RecentResultsCard.Entry] = []
+        for team in feed.teams where !team.interest.isViewedOnly {
+            switch team.activity {
+            case .competing(let atEvent):
+                heroes.append(
+                    TeamAtEventCard(
+                        team: team.team,
+                        event: atEvent.event,
+                        status: atEvent.status,
+                        nextMatch: atEvent.nextMatch,
+                        lastMatch: atEvent.lastMatch,
+                        avatarBase64: team.avatarBase64
+                    )
+                )
+            case .justCompeted(let atEvent):
+                if let match = atEvent.lastMatch {
+                    recent.append(.init(team: team.team, event: atEvent.event, match: match))
+                }
+            case .upcoming, .later, .seasonOver, .noEvents:
+                break
+            }
+            upNext += team.seasonEvents
+                .filter { DashboardFeedBuilder.isUpcoming($0, now: feed.now) }
+                .map { UpNextCard.Entry(team: team.team, event: $0) }
+        }
+
+        let followedTeamKeys = Set(
+            feed.interests.teams.filter { !$0.isViewedOnly }.map(\.key)
+        )
+        let followedEvents = feed.events.filter { $0.interest?.isViewedOnly == false }
+        upNext += followedEvents.filter { $0.timing == .upcoming }
+            .map { UpNextCard.Entry(team: nil, event: $0.event) }
+
+        var cards = heroes.map(DashboardCard.teamAtEvent)
+        cards += followedEvents.filter { $0.timing == .live }
+            .sorted { DashboardFeedBuilder.startOrder($0.event, $1.event) }
+            .map {
+                .followedEventLive(
+                    EventLiveCard(
+                        event: $0.event,
+                        rankings: $0.rankings,
+                        followedTeamKeys: followedTeamKeys,
+                        alliances: $0.alliances
+                    )
+                )
+            }
+        if !upNext.isEmpty {
+            let sorted = upNext.sorted { DashboardFeedBuilder.startOrder($0.event, $1.event) }
+            cards.append(.upNext(UpNextCard(entries: sorted)))
+        }
+        if !recent.isEmpty {
+            let sorted = recent.sorted { ($0.match.time ?? 0) > ($1.match.time ?? 0) }
+            cards.append(.recentResults(RecentResultsCard(entries: sorted)))
+        }
+        if !feed.thisWeek.isEmpty {
+            cards.append(.thisWeekEvents(ThisWeekEventsCard(events: feed.thisWeek)))
+        }
+        cards.append(.season(feed.phase))
+        if !feed.interests.isFollowingAnything {
+            cards.append(.getStarted(signedIn: feed.isSignedIn))
+        }
+        return cards
+    }
+
+}

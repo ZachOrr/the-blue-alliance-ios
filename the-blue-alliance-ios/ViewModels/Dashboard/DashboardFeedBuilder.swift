@@ -1,7 +1,7 @@
 import Foundation
 import TBAAPI
 
-/// Every fetch is best-effort: a failed request drops its card, never the feed.
+/// Every fetch is best-effort: a failed request drops its team or event, never the feed.
 nonisolated struct DashboardFeedBuilder {
 
     struct Follows {
@@ -29,12 +29,12 @@ nonisolated struct DashboardFeedBuilder {
     // MARK: - Loading
 
     func load(
-        follows: Follows,
+        interests: DashboardInterests,
         status: AppStatus,
         isSignedIn: Bool,
         now: Date = Date(),
         calendar: Calendar = .current
-    ) async -> (phase: DashboardPhase, cards: [DashboardCard]) {
+    ) async -> DashboardFeed {
         let currentSeason = status.currentSeason
         let currentEvents = (try? await api.eventsByYear(currentSeason)) ?? []
         let nextEvents: [Event] =
@@ -52,124 +52,138 @@ nonisolated struct DashboardFeedBuilder {
                 calendar: calendar
             )
         )
-        let seasonEvents = phase.season == currentSeason ? currentEvents : nextEvents
-        let cards = await build(
-            follows: follows,
+        return await feed(
+            interests: interests,
             context: Context(
                 phase: phase,
-                seasonEvents: seasonEvents,
+                seasonEvents: phase.season == currentSeason ? currentEvents : nextEvents,
                 isSignedIn: isSignedIn,
                 now: now,
                 calendar: calendar
             )
         )
-        return (phase, cards)
+    }
+
+    func load(
+        follows: Follows,
+        status: AppStatus,
+        isSignedIn: Bool,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) async -> (phase: DashboardPhase, cards: [DashboardCard]) {
+        let feed = await load(
+            interests: DashboardInterests(follows: follows),
+            status: status,
+            isSignedIn: isSignedIn,
+            now: now,
+            calendar: calendar
+        )
+        return (feed.phase, DashboardCard.cards(for: feed))
     }
 
     func build(follows: Follows, context: Context) async -> [DashboardCard] {
-        // Unstructured handles rather than a task group or async let: see #996.
-        let teamHandles = follows.teamKeys.map { teamKey in
-            Task { await teamSection(teamKey: teamKey, context: context) }
-        }
-        let followedTeamKeys = Set(follows.teamKeys)
-        let eventHandles = follows.eventKeys.map { eventKey in
-            Task {
-                await eventSection(
-                    eventKey: eventKey,
-                    followedTeamKeys: followedTeamKeys,
-                    context: context
-                )
-            }
-        }
-
-        var heroes: [TeamAtEventCard] = []
-        var upNext: [UpNextCard.Entry] = []
-        var recent: [RecentResultsCard.Entry] = []
-        for handle in teamHandles {
-            guard let section = await handle.value else { continue }
-            if let hero = section.hero { heroes.append(hero) }
-            upNext.append(contentsOf: section.upNext)
-            recent.append(contentsOf: section.recent)
-        }
-
-        var liveEvents: [EventLiveCard] = []
-        for handle in eventHandles {
-            guard let section = await handle.value else { continue }
-            if let live = section.live { liveEvents.append(live) }
-            if let entry = section.upNext { upNext.append(entry) }
-        }
-
-        var cards: [DashboardCard] = []
-        cards += heroes.sorted(by: heroOrder).map(DashboardCard.teamAtEvent)
-        cards += liveEvents.sorted(by: { startOrder($0.event, $1.event) })
-            .map(DashboardCard.followedEventLive)
-        if !upNext.isEmpty {
-            cards.append(
-                .upNext(UpNextCard(entries: upNext.sorted { startOrder($0.event, $1.event) }))
-            )
-        }
-        if !recent.isEmpty {
-            let sorted = recent.sorted { ($0.match.time ?? 0) > ($1.match.time ?? 0) }
-            cards.append(.recentResults(RecentResultsCard(entries: sorted)))
-        }
-        let thisWeek = Self.eventsThisWeek(
-            in: context.seasonEvents,
-            now: context.now,
-            calendar: context.calendar
+        DashboardCard.cards(
+            for: await feed(interests: DashboardInterests(follows: follows), context: context)
         )
-        if !thisWeek.isEmpty {
-            cards.append(.thisWeekEvents(ThisWeekEventsCard(events: thisWeek)))
-        }
-        cards.append(.season(context.phase))
-        if follows.isEmpty {
-            cards.append(.getStarted(signedIn: context.isSignedIn))
-        }
-        return cards
     }
 
-    // MARK: - Followed teams
+    func feed(interests: DashboardInterests, context: Context) async -> DashboardFeed {
+        // Unstructured handles rather than a task group or async let: see #996.
+        let teamHandles = interests.teams.map { interest in
+            Task { await team(interest, context: context) }
+        }
+        let interestedTeamKeys = Set(interests.teams.map(\.key))
+        let eventHandles = interests.events.map { interest in
+            Task { await event(interest, highlighting: interestedTeamKeys, now: context.now) }
+        }
 
-    private struct TeamSection {
-        var hero: TeamAtEventCard?
-        var upNext: [UpNextCard.Entry] = []
-        var recent: [RecentResultsCard.Entry] = []
+        var teams: [DashboardTeam] = []
+        for handle in teamHandles {
+            if let team = await handle.value { teams.append(team) }
+        }
+        var followedEvents: [DashboardEvent] = []
+        for handle in eventHandles {
+            if let event = await handle.value { followedEvents.append(event) }
+        }
+
+        return DashboardFeed(
+            phase: context.phase,
+            now: context.now,
+            isSignedIn: context.isSignedIn,
+            interests: interests,
+            teams: teams.sorted { $0.rank < $1.rank },
+            events: Self.events(followed: followedEvents, teams: teams, now: context.now)
+                .sorted { $0.rank < $1.rank },
+            thisWeek: Self.eventsThisWeek(
+                in: context.seasonEvents,
+                now: context.now,
+                calendar: context.calendar
+            )
+        )
     }
 
-    private func teamSection(teamKey: String, context: Context) async -> TeamSection? {
-        guard let team = try? await api.team(key: teamKey),
-            let events = try? await api.teamEventsByYear(key: teamKey, year: context.phase.season)
+    // MARK: - Teams
+
+    private func team(_ interest: DashboardInterest, context: Context) async -> DashboardTeam? {
+        let season = context.phase.season
+        guard let team = try? await api.team(key: interest.key),
+            let events = try? await api.teamEventsByYear(key: interest.key, year: season)
         else { return nil }
 
-        var section = TeamSection()
-        let now = context.now
-
-        if let live = Self.liveEvent(in: events, now: now) {
-            let status = try? await api.teamEventStatus(teamKey: teamKey, eventKey: live.key)
-            let media = try? await api.teamMediaByYear(teamKey: teamKey, year: context.phase.season)
-            section.hero = TeamAtEventCard(
-                team: team,
-                event: live,
-                status: status,
-                nextMatch: await match(key: status?.nextMatchKey),
-                lastMatch: await match(key: status?.lastMatchKey),
-                avatarBase64: media?.first { $0.type == .avatar }?.avatarBase64Image
-            )
-        } else {
-            for event in events where Self.endedRecently(event, now: now) {
-                guard
-                    let status = try? await api.teamEventStatus(
-                        teamKey: teamKey,
-                        eventKey: event.key
-                    ),
-                    let last = await match(key: status.lastMatchKey)
-                else { continue }
-                section.recent.append(.init(team: team, event: event, match: last))
-            }
+        let seasonEvents = events.sorted(by: Self.startOrder)
+        let activity = await activity(teamKey: interest.key, events: seasonEvents, now: context.now)
+        if interest.isViewedOnly, !activity.isHappening {
+            return nil
         }
 
-        section.upNext = events.filter { Self.isUpcoming($0, now: now) }
-            .map { UpNextCard.Entry(team: team, event: $0) }
-        return section
+        let media = try? await api.teamMediaByYear(teamKey: interest.key, year: season)
+        return DashboardTeam(
+            team: team,
+            interest: interest,
+            activity: activity,
+            seasonEvents: seasonEvents,
+            avatarBase64: media?.first { $0.type == .avatar }?.avatarBase64Image
+        )
+    }
+
+    private func activity(
+        teamKey: String,
+        events: [Event],
+        now: Date
+    ) async -> DashboardTeam.Activity {
+        let liveHandles = events.filter { Self.isLive($0, now: now) }.map { event in
+            Task { await teamAtEvent(teamKey: teamKey, event: event) }
+        }
+        var live: [DashboardTeamAtEvent] = []
+        for handle in liveHandles {
+            live.append(await handle.value)
+        }
+        if let current = Self.currentEvent(live) {
+            return .competing(current)
+        }
+
+        let ended = events.filter { Self.endedRecently($0, now: now) }
+            .max { ($0.endOfEventDay ?? .distantPast) < ($1.endOfEventDay ?? .distantPast) }
+        if let ended {
+            return .justCompeted(await teamAtEvent(teamKey: teamKey, event: ended))
+        }
+        if let next = events.first(where: { ($0.startDateParsed ?? .distantPast) > now }) {
+            return Self.isUpcoming(next, now: now) ? .upcoming(next) : .later(next)
+        }
+        if let last = events.last {
+            return .seasonOver(lastEvent: last)
+        }
+        return .noEvents
+    }
+
+    private func teamAtEvent(teamKey: String, event: Event) async -> DashboardTeamAtEvent {
+        let status = try? await api.teamEventStatus(teamKey: teamKey, eventKey: event.key)
+        return DashboardTeamAtEvent(
+            event: event,
+            status: status,
+            nextMatch: await match(key: status?.nextMatchKey),
+            lastMatch: await match(key: status?.lastMatchKey)
+        )
     }
 
     private func match(key: String?) async -> Match? {
@@ -177,34 +191,82 @@ nonisolated struct DashboardFeedBuilder {
         return try? await api.match(key: key)
     }
 
-    // MARK: - Followed events
-
-    private struct EventSection {
-        var live: EventLiveCard?
-        var upNext: UpNextCard.Entry?
+    /// A division and its parent (Einstein, or a divided district championship) overlap. Same
+    /// pick as Android's widget: the one with a match left to play, then the parent.
+    static func currentEvent(_ candidates: [DashboardTeamAtEvent]) -> DashboardTeamAtEvent? {
+        candidates.min { lhs, rhs in
+            let lhsHasNext = lhs.status?.nextMatchKey != nil
+            let rhsHasNext = rhs.status?.nextMatchKey != nil
+            if lhsHasNext != rhsHasNext { return lhsHasNext }
+            let lhsIsParent = !lhs.event.divisionKeys.isEmpty
+            let rhsIsParent = !rhs.event.divisionKeys.isEmpty
+            if lhsIsParent != rhsIsParent { return lhsIsParent }
+            return startOrder(lhs.event, rhs.event)
+        }
     }
 
-    private func eventSection(
-        eventKey: String,
-        followedTeamKeys: Set<String>,
-        context: Context
-    ) async -> EventSection? {
-        guard let event = try? await api.event(key: eventKey) else { return nil }
-        var section = EventSection()
+    // MARK: - Events
 
-        if Self.isLive(event, now: context.now) {
-            let rankings = (try? await api.eventRankings(key: eventKey))?.rankings ?? []
-            let alliances = (try? await api.eventAlliances(key: eventKey)) ?? nil
-            section.live = EventLiveCard(
-                event: event,
-                rankings: Self.highlightRankings(rankings, followedTeamKeys: followedTeamKeys),
-                followedTeamKeys: followedTeamKeys,
-                alliances: alliances
-            )
-        } else if Self.isUpcoming(event, now: context.now) {
-            section.upNext = UpNextCard.Entry(team: nil, event: event)
+    private func event(
+        _ interest: DashboardInterest,
+        highlighting teamKeys: Set<String>,
+        now: Date
+    ) async -> DashboardEvent? {
+        guard let event = try? await api.event(key: interest.key),
+            let timing = Self.timing(of: event, now: now)
+        else { return nil }
+
+        var rankings: [EventRanking.RankingsPayloadPayload] = []
+        var alliances: [EliminationAlliance]?
+        if timing != .upcoming {
+            rankings = (try? await api.eventRankings(key: event.key))?.rankings ?? []
+            alliances = (try? await api.eventAlliances(key: event.key)) ?? nil
         }
-        return section
+        return DashboardEvent(
+            event: event,
+            timing: timing,
+            interest: interest,
+            teamKeys: [],
+            rankings: Self.highlightRankings(rankings, followedTeamKeys: teamKeys),
+            alliances: alliances
+        )
+    }
+
+    private static func events(
+        followed: [DashboardEvent],
+        teams: [DashboardTeam],
+        now: Date
+    ) -> [DashboardEvent] {
+        var events = Dictionary(followed.map { ($0.event.key, $0) }) { first, _ in first }
+        var attending: [String: [Team]] = [:]
+        for team in teams {
+            for event in team.seasonEvents {
+                guard let timing = timing(of: event, now: now) else { continue }
+                attending[event.key, default: []].append(team.team)
+                if events[event.key] == nil {
+                    events[event.key] = DashboardEvent(
+                        event: event,
+                        timing: timing,
+                        interest: nil,
+                        teamKeys: [],
+                        rankings: [],
+                        alliances: nil
+                    )
+                }
+            }
+        }
+        return events.values.map { event in
+            DashboardEvent(
+                event: event.event,
+                timing: event.timing,
+                interest: event.interest,
+                teamKeys: (attending[event.event.key] ?? [])
+                    .sorted { $0.teamNumber < $1.teamNumber }
+                    .map(\.key),
+                rankings: event.rankings,
+                alliances: event.alliances
+            )
+        }
     }
 
     /// The top of the table plus any followed team's row, in rank order.
@@ -218,23 +280,21 @@ nonisolated struct DashboardFeedBuilder {
         return kept
     }
 
-    // MARK: - Ordering
+    // MARK: - Date rules
 
-    private func heroOrder(_ lhs: TeamAtEventCard, _ rhs: TeamAtEventCard) -> Bool {
-        let l = lhs.nextMatch?.startTime ?? .max
-        let r = rhs.nextMatch?.startTime ?? .max
-        if l != r { return l < r }
-        return lhs.team.teamNumber < rhs.team.teamNumber
-    }
-
-    private func startOrder(_ lhs: Event, _ rhs: Event) -> Bool {
+    static func startOrder(_ lhs: Event, _ rhs: Event) -> Bool {
         let l = lhs.startDateParsed ?? .distantFuture
         let r = rhs.startDateParsed ?? .distantFuture
         if l != r { return l < r }
         return lhs.key < rhs.key
     }
 
-    // MARK: - Date rules
+    static func timing(of event: Event, now: Date) -> DashboardEvent.Timing? {
+        if isLive(event, now: now) { return .live }
+        if endedRecently(event, now: now) { return .justEnded }
+        if isUpcoming(event, now: now) { return .upcoming }
+        return nil
+    }
 
     static func isLive(_ event: Event, now: Date) -> Bool {
         guard let start = event.startDateParsed, let end = event.endOfEventDay else { return false }
@@ -249,18 +309,6 @@ nonisolated struct DashboardFeedBuilder {
     static func endedRecently(_ event: Event, now: Date) -> Bool {
         guard let end = event.endOfEventDay else { return false }
         return end < now && end >= now.addingTimeInterval(-recentWindow)
-    }
-
-    // A team's Championship division and the finals event overlap; the division is where
-    // its matches are.
-    static func liveEvent(in events: [Event], now: Date) -> Event? {
-        events.filter { isLive($0, now: now) }
-            .min { lhs, rhs in
-                if lhs.isChampionshipFinals != rhs.isChampionshipFinals {
-                    return !lhs.isChampionshipFinals
-                }
-                return (lhs.startDateParsed ?? .distantPast) < (rhs.startDateParsed ?? .distantPast)
-            }
     }
 
     // Same window as the website's home page: the user's Monday-through-Sunday week.
@@ -285,4 +333,53 @@ nonisolated struct DashboardFeedBuilder {
             }
     }
 
+}
+
+// MARK: - Ranking
+
+nonisolated extension DashboardTeam {
+    /// What the team is doing, then how the user follows it, then how soon (or how recently),
+    /// then when the user last opened it, then team number.
+    fileprivate var rank: (Int, Int, Double, Double, Int) {
+        let order: (group: Int, time: Double) =
+            switch activity {
+            case .competing(let atEvent):
+                (0, atEvent.nextMatch?.startTime.map(Double.init) ?? .greatestFiniteMagnitude)
+            case .justCompeted(let atEvent):
+                (1, -(atEvent.event.endOfEventDay?.timeIntervalSince1970 ?? 0))
+            case .upcoming(let event):
+                (2, event.startDateParsed?.timeIntervalSince1970 ?? 0)
+            case .later(let event):
+                (3, event.startDateParsed?.timeIntervalSince1970 ?? 0)
+            case .seasonOver:
+                (4, 0)
+            case .noEvents:
+                (5, 0)
+            }
+        return (
+            order.group,
+            interest.strongestReason.rawValue,
+            order.time,
+            -(interest.lastViewed?.timeIntervalSince1970 ?? 0),
+            team.teamNumber
+        )
+    }
+}
+
+nonisolated extension DashboardEvent {
+    /// Live, then just ended, then upcoming; followed before attended; more interested teams first.
+    fileprivate var rank: (Int, Int, Int, Double, String) {
+        let time =
+            switch timing {
+            case .live, .upcoming: event.startDateParsed?.timeIntervalSince1970 ?? 0
+            case .justEnded: -(event.endOfEventDay?.timeIntervalSince1970 ?? 0)
+            }
+        return (
+            timing.rawValue,
+            interest?.strongestReason.rawValue ?? .max,
+            -teamKeys.count,
+            time,
+            event.key
+        )
+    }
 }

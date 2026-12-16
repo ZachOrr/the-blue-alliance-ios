@@ -168,6 +168,9 @@ extension Dependencies {
                 reporter: reporter,
                 applicationState: { .active }
             ),
+            recentlyViewed: RecentlyViewedStore(
+                fileURL: directory.appendingPathComponent("recently-viewed.json")
+            ),
             reporter: reporter,
             statusService: MockStatusService(),
             urlOpener: MockURLOpener()

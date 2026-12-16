@@ -6,7 +6,9 @@
     private enum DebugSection: Int, CaseIterable {
         case scenario
         case follows
-        case result
+        case cards
+        case teams
+        case events
     }
 
     private enum FollowsRow: Int, CaseIterable {
@@ -22,7 +24,7 @@
         private let overrides: DashboardDebugOverrides
         private let onChange: () -> Void
 
-        private var phase: DashboardPhase?
+        private var feed: DashboardFeed?
         private var cards: [DashboardCard] = []
         private var loadTask: Task<Void, Never>?
         private var loadSummary = "Not loaded"
@@ -84,21 +86,24 @@
             loadTask = Task { [weak self] in
                 guard let self else { return }
                 let started = Date()
-                let result = await DashboardFeedBuilder(api: dependencies.api).load(
-                    follows: overrides.effectiveFollows(favorites: myTBAStores.favorites),
+                let feed = await DashboardFeedBuilder(api: dependencies.api).load(
+                    interests: overrides.effectiveInterests(
+                        stores: myTBAStores,
+                        recentlyViewed: dependencies.recentlyViewed
+                    ),
                     status: statusService.status,
                     isSignedIn: overrides.effectiveSignedIn(authService: dependencies.authService),
                     now: overrides.effectiveNow()
                 )
                 guard !Task.isCancelled else { return }
-                phase = result.phase
-                cards = result.cards
+                self.feed = feed
+                cards = DashboardCard.cards(for: feed)
                 let elapsed = Date().timeIntervalSince(started)
                 loadSummary =
-                    "\(cards.count) cards in \(elapsed.formatted(.number.precision(.fractionLength(2)))) s"
+                    "\(feed.teams.count) teams, \(feed.events.count) events, \(cards.count) cards in \(elapsed.formatted(.number.precision(.fractionLength(2)))) s"
                 navigationItem.leftBarButtonItem = nil
                 tableView.reloadSections(
-                    IndexSet(integer: DebugSection.result.rawValue),
+                    IndexSet(DebugSection.cards.rawValue...DebugSection.events.rawValue),
                     with: .none
                 )
             }
@@ -116,7 +121,9 @@
             switch DebugSection(rawValue: section)! {
             case .scenario: return DashboardDebugOverrides.scenarios.count + 1
             case .follows: return FollowsRow.allCases.count
-            case .result: return 1 + cards.count
+            case .cards: return 1 + cards.count
+            case .teams: return feed?.teams.count ?? 0
+            case .events: return feed?.events.count ?? 0
             }
         }
 
@@ -126,7 +133,9 @@
             switch DebugSection(rawValue: section)! {
             case .scenario: return "Pretend it's"
             case .follows: return "Follows"
-            case .result: return "Feed"
+            case .cards: return "Cards"
+            case .teams: return "Teams"
+            case .events: return "Events"
             }
         }
 
@@ -134,19 +143,33 @@
             -> String?
         {
             switch DebugSection(rawValue: section)! {
-            case .scenario: return nil
-            case .follows: return "Leave teams and events empty to use your myTBA favorites."
-            case .result: return loadSummary
+            case .follows:
+                return
+                    "Leave teams and events empty to use your favorites, subscriptions, and recently viewed."
+            case .cards: return loadSummary
+            case .scenario, .teams, .events: return nil
             }
         }
 
         override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath)
             -> UITableViewCell
         {
+            let row = indexPath.row
             switch DebugSection(rawValue: indexPath.section)! {
-            case .scenario: return scenarioCell(at: indexPath.row)
-            case .follows: return followsCell(for: FollowsRow(rawValue: indexPath.row)!)
-            case .result: return resultCell(at: indexPath.row)
+            case .scenario: return scenarioCell(at: row)
+            case .follows: return followsCell(for: FollowsRow(rawValue: row)!)
+            case .cards:
+                guard row > 0 else {
+                    return detailCell("Phase", feed.map { Self.describe($0.phase) } ?? "…")
+                }
+                let (title, detail) = Self.describe(cards[row - 1])
+                return detailCell("\(row). \(title)", detail)
+            case .teams:
+                let (title, detail) = Self.describe((feed?.teams ?? [])[row])
+                return detailCell("\(row + 1). \(title)", detail)
+            case .events:
+                let (title, detail) = Self.describe((feed?.events ?? [])[row])
+                return detailCell("\(row + 1). \(title)", detail)
             }
         }
 
@@ -235,20 +258,14 @@
             return field
         }
 
-        private func resultCell(at row: Int) -> UITableViewCell {
+        private func detailCell(_ title: String, _ detail: String) -> UITableViewCell {
             let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
             cell.selectionStyle = .none
             cell.textLabel?.numberOfLines = 0
             cell.detailTextLabel?.numberOfLines = 0
             cell.detailTextLabel?.textColor = .secondaryLabel
-            if row == 0 {
-                cell.textLabel?.text = "Phase"
-                cell.detailTextLabel?.text = phase.map(Self.describe) ?? "…"
-            } else {
-                let (title, detail) = Self.describe(cards[row - 1])
-                cell.textLabel?.text = "\(row). \(title)"
-                cell.detailTextLabel?.text = detail
-            }
+            cell.textLabel?.text = title
+            cell.detailTextLabel?.text = detail
             return cell
         }
 
@@ -290,35 +307,115 @@
             }
         }
 
+        private static func describe(_ team: DashboardTeam) -> (String, String) {
+            var lines = [describe(team.interest)]
+            switch team.activity {
+            case .competing(let atEvent):
+                lines.append("Competing · \(atEvent.event.key) · \(atEvent.stage)")
+                lines += statusLines(atEvent)
+            case .justCompeted(let atEvent):
+                lines.append("Just competed · \(atEvent.event.key) · \(atEvent.stage)")
+                lines += statusLines(atEvent)
+            case .upcoming(let event):
+                lines.append("Upcoming · \(event.key) · \(event.dateString ?? "")")
+            case .later(let event):
+                lines.append("Later · \(event.key) · \(event.dateString ?? "")")
+            case .seasonOver(let lastEvent):
+                lines.append("Season over · last event \(lastEvent.key)")
+            case .noEvents:
+                lines.append("No events this season")
+            }
+            if team.avatarBase64 != nil {
+                lines.append("Has an avatar")
+            }
+            return (
+                "\(team.team.teamNumber) \(team.team.displayNickname)",
+                lines.joined(separator: "\n")
+            )
+        }
+
+        private static func describe(_ event: DashboardEvent) -> (String, String) {
+            var lines = [event.interest.map(describe) ?? "Interested teams attending"]
+            if !event.teamKeys.isEmpty {
+                lines.append("Teams: \(event.teamKeys.map(\.trimPrefix).joined(separator: ", "))")
+            }
+            if !event.rankings.isEmpty {
+                lines.append("\(event.rankings.count) ranking rows")
+            }
+            if let alliances = event.alliances {
+                lines.append("\(alliances.count) alliances")
+            }
+            return ("\(event.timing) · \(event.event.key)", lines.joined(separator: "\n"))
+        }
+
+        private static func describe(_ interest: DashboardInterest) -> String {
+            let reasons = interest.reasons.sorted().map { reason in
+                switch reason {
+                case .favorite: "Favorite"
+                case .subscribed: "Subscribed"
+                case .recentlyViewed: "Viewed"
+                }
+            }
+            let summary = reasons.joined(separator: ", ")
+            guard let lastViewed = interest.lastViewed else { return summary }
+            return "\(summary) · last viewed \(lastViewed.formatted(dateTime))"
+        }
+
+        private static func statusLines(_ atEvent: DashboardTeamAtEvent) -> [String] {
+            statusLines(
+                event: atEvent.event,
+                status: atEvent.status,
+                nextMatch: atEvent.nextMatch,
+                lastMatch: atEvent.lastMatch
+            )
+        }
+
+        private static func statusLines(
+            event: Event,
+            status: TeamEventStatus?,
+            nextMatch: Match?,
+            lastMatch: Match?
+        ) -> [String] {
+            var lines: [String] = []
+            if let ranking = status?.qual?.ranking, let rank = ranking.rank {
+                var line = "Rank \(rank) of \(status?.qual?.numTeams ?? 0)"
+                if let record = ranking.record {
+                    line += " · \(record.wins)-\(record.losses)-\(record.ties)"
+                }
+                lines.append(line)
+            }
+            if let nextMatch {
+                lines.append(
+                    "Next: \(nextMatch.friendlyName(playoffType: event.playoffTypeEnum)) \(nextMatch.startTimeString ?? "")"
+                )
+            }
+            if let lastMatch {
+                lines.append(
+                    "Last: \(lastMatch.friendlyName(playoffType: event.playoffTypeEnum)) · \(lastMatch.winningAllianceString.isEmpty ? "no result" : "\(lastMatch.winningAllianceString) won")"
+                )
+            }
+            if let alliance = status?.allianceStatusStr, alliance != "--" {
+                lines.append(
+                    alliance.replacingOccurrences(of: "<b>", with: "").replacingOccurrences(
+                        of: "</b>",
+                        with: ""
+                    )
+                )
+            }
+            return lines
+        }
+
         private static func describe(_ card: DashboardCard) -> (String, String) {
             switch card {
             case .teamAtEvent(let hero):
-                var lines = [hero.event.key]
-                if let ranking = hero.status?.qual?.ranking, let rank = ranking.rank {
-                    var line = "Rank \(rank) of \(hero.status?.qual?.numTeams ?? 0)"
-                    if let record = ranking.record {
-                        line += " · \(record.wins)-\(record.losses)-\(record.ties)"
-                    }
-                    lines.append(line)
-                }
-                if let next = hero.nextMatch {
-                    lines.append(
-                        "Next: \(next.friendlyName(playoffType: hero.event.playoffTypeEnum)) \(next.startTimeString ?? "")"
+                let lines =
+                    [hero.event.key]
+                    + statusLines(
+                        event: hero.event,
+                        status: hero.status,
+                        nextMatch: hero.nextMatch,
+                        lastMatch: hero.lastMatch
                     )
-                }
-                if let last = hero.lastMatch {
-                    lines.append(
-                        "Last: \(last.friendlyName(playoffType: hero.event.playoffTypeEnum)) · \(last.winningAllianceString.isEmpty ? "no result" : "\(last.winningAllianceString) won")"
-                    )
-                }
-                if let alliance = hero.status?.allianceStatusStr, alliance != "--" {
-                    lines.append(
-                        alliance.replacingOccurrences(of: "<b>", with: "").replacingOccurrences(
-                            of: "</b>",
-                            with: ""
-                        )
-                    )
-                }
                 return (
                     "Hero · \(hero.team.teamNumber) \(hero.team.displayNickname)",
                     lines.joined(separator: "\n")

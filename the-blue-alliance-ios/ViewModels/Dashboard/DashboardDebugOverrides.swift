@@ -68,6 +68,25 @@
             )
         }
 
+        func effectiveInterests(
+            stores: MyTBAStores,
+            recentlyViewed: RecentlyViewedStore
+        ) -> DashboardInterests {
+            let real = DashboardInterests(
+                favorites: stores.favorites.favorites,
+                subscriptions: stores.subscriptions.subscriptions,
+                recentlyViewed: recentlyViewed.entries,
+                now: effectiveNow()
+            )
+            func favorites(_ keys: [String]?) -> [DashboardInterest]? {
+                keys?.map { DashboardInterest(key: $0, reasons: [.favorite]) }
+            }
+            return DashboardInterests(
+                teams: favorites(teamKeys) ?? real.teams,
+                events: favorites(eventKeys) ?? real.events
+            )
+        }
+
         func reset() {
             now = nil
             teamKeys = nil
